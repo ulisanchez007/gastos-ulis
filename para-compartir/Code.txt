@@ -29,7 +29,9 @@ function subir(ss, data){
   const idxById = {};
   for(let i=1;i<vals.length;i++){ idxById[String(vals[i][0])] = i+1; }
   (data.gastos||[]).forEach(g=>{
-    const fila = [g.id, g.fecha||"", g.tipo||"", g.sub||"", Number(g.monto||0), g.pago||"", g.banco||"", g.desc||"", g.quien||"", g.desc2||"", Number(g.actualizado||0)];
+    // La fecha se guarda como TEXTO (apóstrofo): si se guarda como fecha,
+    // Sheets la convierte a medianoche UTC y en México aparece un día antes.
+    const fila = [g.id, "'" + (g.fecha||""), g.tipo||"", g.sub||"", Number(g.monto||0), g.pago||"", g.banco||"", g.desc||"", g.quien||"", g.desc2||"", Number(g.actualizado||0)];
     const key = String(g.id);
     if(idxById[key]){
       const filaExistente = idxById[key];
@@ -49,7 +51,8 @@ function subir(ss, data){
   const idxP = {};
   for(let i=1;i<valsP.length;i++){ idxP[String(valsP[i][0])] = i+1; }
   (data.programados||[]).forEach(p=>{
-    const fila = [p.id, p.fecha||"", p.descripcion||"", Number(p.monto||0), p.tipo||"", p.sub||"", p.pago||"", p.banco||"", p.frecuencia||"", p.estado||"pendiente", Number(p.actualizado||0), (p.diaSemana==null?"":p.diaSemana), (p.diaMes==null?"":p.diaMes)];
+    // Fecha como TEXTO (apóstrofo), igual que en gastos: evita el corrimiento de un día.
+    const fila = [p.id, "'" + (p.fecha||""), p.descripcion||"", Number(p.monto||0), p.tipo||"", p.sub||"", p.pago||"", p.banco||"", p.frecuencia||"", p.estado||"pendiente", Number(p.actualizado||0), (p.diaSemana==null?"":p.diaSemana), (p.diaMes==null?"":p.diaMes)];
     const key = String(p.id);
     if(idxP[key]){
       const f = idxP[key];
@@ -87,17 +90,24 @@ function bajar(ss){
   const shG = getOrCreate("Gastos", ["id","fecha","tipo","sub","monto","pago","banco","desc","quien","desc2","actualizado"]);
   const vals = shG.getDataRange().getValues();
   const gastos = [];
+  const vistosG = {};
   for(let i=1;i<vals.length;i++){
     const r = vals[i];
     if(!r[0] && !r[4]) continue;
+    // Sin duplicados: si un id ya salió, quedarse con el PRIMER renglón (el original).
+    if(vistosG[String(r[0])]) continue;
+    vistosG[String(r[0])] = true;
     gastos.push({id:r[0], fecha:fmtFecha(r[1]), tipo:r[2], sub:r[3], monto:Number(r[4]||0), pago:r[5], banco:r[6], desc:r[7], quien:r[8], desc2:r[9], actualizado:Number(r[10]||0)});
   }
   const shP = getOrCreate("Programados", ["id","fecha","descripcion","monto","tipo","sub","pago","banco","frecuencia","estado","actualizado","diaSemana","diaMes"]);
   const valsP = shP.getDataRange().getValues();
   const programados = [];
+  const vistosP = {};
   for(let i=1;i<valsP.length;i++){
     const r = valsP[i];
     if(!r[0]) continue;
+    if(vistosP[String(r[0])]) continue;
+    vistosP[String(r[0])] = true;
     programados.push({id:r[0], fecha:fmtFecha(r[1]), descripcion:r[2], monto:Number(r[3]||0), tipo:r[4], sub:r[5], pago:r[6], banco:r[7], frecuencia:r[8], estado:r[9], actualizado:Number(r[10]||0), diaSemana:r[11], diaMes:r[12]});
   }
   const shB = getOrCreate("Borrados", ["id","tipo","fecha"]);
