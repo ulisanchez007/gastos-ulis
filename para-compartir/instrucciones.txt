@@ -1,0 +1,11 @@
+Hola, soy [TU NOMBRE]. Quiero mi propia copia de la app "Mis Gastos" para llevar mis gastos en mi celular, con coches y usuarios. Te paso dos archivos: mis-gastos.html (la app completa) y Code.txt (el código de Google). Arma una copia COMPLETAMENTE SEPARADA, solo mía, no la de Ulises:
+
+1. Crea una hoja nueva de Google Sheets llamada "Mis Gastos" (las pestañas Gastos, Cartera, Programados, Borrados, Coches, Cargas y Mant las crea el script solo).
+2. Genera una CLAVE nueva y ponla igual en el HTML y en el Code.gs (donde dice CAMBIA_ESTA_CLAVE).
+3. Crea un proyecto nuevo de Apps Script, pega el contenido de Code.txt como Code.gs, y despliega como aplicación web (Ejecutar como: Yo, acceso: Cualquier usuario).
+4. Copia la URL /exec que te dé el despliegue y ponla en el HTML donde dice PEGA_AQUI_LA_URL_DEL_APPS_SCRIPT.
+5. Publica el HTML en GitHub Pages con tu propia cuenta de GitHub y dame el enlace de la app.
+6. Prueba que funcione: registra un gasto, verifica que llegue a la hoja, bórralo y verifica que desaparezca; luego limpia los datos de prueba.
+7. Enséñame a usarla: registrar gastos, poner mi dinero (efectivo, tarjetas y cuentas), programar pagos, ver el Reporte General, buscar y respaldar, llevar mis coches (cargas de gasolina, rendimiento y mantenimiento) y entrar con usuarios y roles (Jefe, Asistente, Chofer). La app pide usuario y contraseña al entrar; los usuarios de inicio son uli (Jefe), asistente y chofer, con la contraseña igual al usuario; cámbialas en 👥 Usuarios.
+
+Nada de lo mío debe mezclarse con los datos de Ulises: hoja, clave, script y enlace, todo nuevo y solo mío.
