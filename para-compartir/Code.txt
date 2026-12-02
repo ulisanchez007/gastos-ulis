@@ -1,4 +1,4 @@
-// Code.gs - Mis Gastos v5 (Coches + roles + fotos + infracciones + obligaciones + prestamos)
+// Code.gs - Mis Gastos v6 (Coches + roles + fotos + infracciones + obligaciones + prestamos + tipo y flujo v6)
 // Reemplaza al Code.gs v3 en el mismo proyecto de Apps Script (misma hoja,
 // misma clave, mismo despliegue: crear una versión nueva del despliegue).
 const CLAVE = "CAMBIA_ESTA_CLAVE"; // MISMA que en gastos-v4-live.html
@@ -11,6 +11,7 @@ function doPost(e){
     if(data.accion === "subir") return subir(ss, data);
     if(data.accion === "bajar") return bajar(ss);
     if(data.accion === "foto") return subirFoto(ss, data);
+    if(data.accion === "eliminarCoche") return eliminarCoche(ss, data);
     return json({ok:false, error:"accion desconocida"});
   }catch(err){ return json({ok:false, error: err.toString()}); }
 }
@@ -37,7 +38,8 @@ function upsertRows(sh, headers, rows, toFila){
     const key = String(r.id);
     if(idxById[key]){
       const f = idxById[key];
-      const actExistente = Number(sh.getRange(f, headers.length).getValue()||0);
+      const actCol = headers.indexOf("actualizado") + 1 || headers.length;
+      const actExistente = Number(sh.getRange(f, actCol).getValue()||0);
       if(Number(r.actualizado||0) >= actExistente) sh.getRange(f,1,1,headers.length).setValues([fila]);
     } else {
       sh.appendRow(fila);
@@ -56,10 +58,12 @@ function subir(ss, data){
   const aBorrar=(data.borrados||[]).map(id=>idxById[String(id)]).filter(Boolean).sort((a,b)=>b-a);
   aBorrar.forEach(f=>shG.deleteRow(f));
   // --- COCHES ---
-  const shCo = getOrCreate("Coches", ["id","apodo","modelo","anio","kmActual","avisoKm","habitual","fotoTarjeta","fotoTarjetaNombre","fotoPoliza","fotoPolizaNombre","actualizado"]);
-  upsertRows(shCo, ["id","apodo","modelo","anio","kmActual","avisoKm","habitual","fotoTarjeta","fotoTarjetaNombre","fotoPoliza","fotoPolizaNombre","actualizado"], (data.coches||[]), c=>[
-    c.id, c.apodo||"", c.modelo||"", c.anio||"", Number(c.kmActual||0), Number(c.avisoKm||1000), Number(c.habitual||0), c.fotoTarjeta||"", c.fotoTarjetaNombre||"", c.fotoPoliza||"", c.fotoPolizaNombre||"", Number(c.actualizado||0)
+  const shCo = getOrCreate("Coches", ["id","apodo","modelo","anio","kmActual","avisoKm","habitual","fotoTarjeta","fotoTarjetaNombre","fotoPoliza","fotoPolizaNombre","actualizado","tipo","placas"]);
+  const idxCo = upsertRows(shCo, ["id","apodo","modelo","anio","kmActual","avisoKm","habitual","fotoTarjeta","fotoTarjetaNombre","fotoPoliza","fotoPolizaNombre","actualizado","tipo","placas"], (data.coches||[]), c=>[
+    c.id, c.apodo||"", c.modelo||"", c.anio||"", Number(c.kmActual||0), Number(c.avisoKm||1000), Number(c.habitual||0), c.fotoTarjeta||"", c.fotoTarjetaNombre||"", c.fotoPoliza||"", c.fotoPolizaNombre||"", Number(c.actualizado||0), c.tipo||"", c.placas||""
   ]);
+  const aBorrarCo=(data.borradosCoches||[]).map(id=>idxCo[String(id)]).filter(Boolean).sort((a,b)=>b-a);
+  aBorrarCo.forEach(f=>shCo.deleteRow(f));
   // --- CARGAS ---
   const shCa = getOrCreate("Cargas", ["id","cocheId","fecha","litros","precioL","total","km","tipo","pago","banco","fotoUrl","fotoNombre","gastoId","actualizado"]);
   const idxCa = upsertRows(shCa, ["id","cocheId","fecha","litros","precioL","total","km","tipo","pago","banco","fotoUrl","fotoNombre","gastoId","actualizado"], (data.cargas||[]), c=>[
@@ -117,6 +121,7 @@ function subir(ss, data){
   (data.borradosInf||[]).forEach(id=>regBorrado(id,"infraccion"));
   (data.borradosObl||[]).forEach(id=>regBorrado(id,"obligacion"));
   (data.borradosPrestamos||[]).forEach(id=>regBorrado(id,"prestamo"));
+  (data.borradosCoches||[]).forEach(id=>regBorrado(id,"coche"));
   // --- CARTERA (una sola fila de datos, fila 2) ---
   const shC = getOrCreate("Cartera", ["efectivo","tarjetas","debitos","actualizado"]);
   const c = data.cartera||{};
@@ -147,8 +152,8 @@ function bajar(ss){
   const gastos = leerTabla("Gastos", ["id","fecha","tipo","sub","monto","pago","banco","desc","quien","desc2","actualizado"])
     .filter(r=>r[0]||r[4])
     .map(r=>({id:r[0], fecha:fmtFecha(r[1]), tipo:r[2], sub:r[3], monto:Number(r[4]||0), pago:r[5], banco:r[6], desc:r[7], quien:r[8], desc2:r[9], actualizado:Number(r[10]||0)}));
-  const coches = leerTabla("Coches", ["id","apodo","modelo","anio","kmActual","avisoKm","habitual","fotoTarjeta","fotoTarjetaNombre","fotoPoliza","fotoPolizaNombre","actualizado"])
-    .map(r=>({id:r[0], apodo:r[1], modelo:r[2], anio:r[3], kmActual:Number(r[4]||0), avisoKm:Number(r[5]||1000), habitual:Number(r[6]||0), fotoTarjeta:r[7]||"", fotoTarjetaNombre:r[8]||"", fotoPoliza:r[9]||"", fotoPolizaNombre:r[10]||"", actualizado:Number(r[11]||0)}));
+  const coches = leerTabla("Coches", ["id","apodo","modelo","anio","kmActual","avisoKm","habitual","fotoTarjeta","fotoTarjetaNombre","fotoPoliza","fotoPolizaNombre","actualizado","tipo","placas"])
+    .map(r=>({id:r[0], apodo:r[1], modelo:r[2], anio:r[3], kmActual:Number(r[4]||0), avisoKm:Number(r[5]||1000), habitual:Number(r[6]||0), fotoTarjeta:r[7]||"", fotoTarjetaNombre:r[8]||"", fotoPoliza:r[9]||"", fotoPolizaNombre:r[10]||"", actualizado:Number(r[11]||0), tipo:r[12]||"", placas:r[13]||""}));
   const cargas = leerTabla("Cargas", ["id","cocheId","fecha","litros","precioL","total","km","tipo","pago","banco","fotoUrl","fotoNombre","gastoId","actualizado"])
     .map(r=>({id:r[0], cocheId:r[1], fecha:fmtFecha(r[2]), litros:Number(r[3]||0), precioL:Number(r[4]||0), total:Number(r[5]||0), km:Number(r[6]||0), tipo:r[7], pago:r[8], banco:r[9], fotoUrl:r[10], foto:r[11], gastoId:r[12], fotoPendiente:false, actualizado:Number(r[13]||0)}));
   const mant = leerTabla("Mant", ["id","cocheId","item","ultimoFecha","ultimoKm","intervaloKm","costo","tipo","pago","banco","fotoUrl","fotoNombre","gastoId","esServicio","actualizado"])
@@ -162,7 +167,7 @@ function bajar(ss){
   const programados = leerTabla("Programados", ["id","fecha","descripcion","monto","tipo","sub","pago","banco","frecuencia","estado","actualizado","diaSemana","diaMes"])
     .map(r=>({id:r[0], fecha:fmtFecha(r[1]), descripcion:r[2], monto:Number(r[3]||0), tipo:r[4], sub:r[5], pago:r[6], banco:r[7], frecuencia:r[8], estado:r[9], actualizado:Number(r[10]||0), diaSemana:r[11], diaMes:r[12]}));
   const borr = leerTabla("Borrados", ["id","tipo","fecha"]);
-  const borrados = [], borradosProg = [], borradosCargas = [], borradosMant = [], borradosInf = [], borradosObl = [], borradosPrestamos = [];
+  const borrados = [], borradosProg = [], borradosCargas = [], borradosMant = [], borradosInf = [], borradosObl = [], borradosPrestamos = [], borradosCoches = [];
   borr.forEach(r=>{
     if(r[1]==="programado") borradosProg.push(String(r[0]));
     else if(r[1]==="carga") borradosCargas.push(String(r[0]));
@@ -170,6 +175,7 @@ function bajar(ss){
     else if(r[1]==="infraccion") borradosInf.push(String(r[0]));
     else if(r[1]==="obligacion") borradosObl.push(String(r[0]));
     else if(r[1]==="prestamo") borradosPrestamos.push(String(r[0]));
+    else if(r[1]==="coche") borradosCoches.push(String(r[0]));
     else borrados.push(String(r[0]));
   });
   const shC = getOrCreate("Cartera", ["efectivo","tarjetas","debitos","actualizado"]);
@@ -178,7 +184,26 @@ function bajar(ss){
     const r = shC.getRange(2,1,1,4).getValues()[0];
     try{ cartera = {efectivo:Number(r[0]||0), tarjetas:JSON.parse(r[1]||"[]"), debitos:JSON.parse(r[2]||"[]"), actualizado:Number(r[3]||0)}; }catch(e){}
   }
-  return json({ok:true, gastos, coches, cargas, mant, infracciones, obligaciones, prestamos, cartera, programados, borrados, borradosProg, borradosCargas, borradosMant, borradosInf, borradosObl, borradosPrestamos});
+  return json({ok:true, gastos, coches, cargas, mant, infracciones, obligaciones, prestamos, cartera, programados, borrados, borradosProg, borradosCargas, borradosMant, borradosInf, borradosObl, borradosPrestamos, borradosCoches});
+}
+function eliminarCoche(ss, data){
+  // Borra SOLO la fila del coche en la pestaña Coches (por id).
+  // El historial (Cargas, Mant, Infracciones, Obligaciones, Gastos) NO se toca.
+  const shCo = getOrCreate("Coches", ["id","apodo","modelo","anio","kmActual","avisoKm","habitual","fotoTarjeta","fotoTarjetaNombre","fotoPoliza","fotoPolizaNombre","actualizado","tipo","placas"]);
+  const vals = shCo.getDataRange().getValues();
+  for(let i=1;i<vals.length;i++){
+    if(String(vals[i][0])===String(data.id)){ shCo.deleteRow(i+1); break; }
+  }
+  const shB = getOrCreate("Borrados", ["id","tipo","fecha"]);
+  const valsB = shB.getDataRange().getValues();
+  let ya = false;
+  for(let i=1;i<valsB.length;i++){ if(String(valsB[i][0])===String(data.id)&&valsB[i][1]==="coche"){ ya = true; break; } }
+  if(!ya){
+    const hoyB = new Date();
+    const fechaB = hoyB.getFullYear()+"-"+String(hoyB.getMonth()+1).padStart(2,"0")+"-"+String(hoyB.getDate()).padStart(2,"0");
+    shB.appendRow([String(data.id),"coche",fechaB]);
+  }
+  return json({ok:true});
 }
 function subirFoto(ss, data){
   // data: {clave, nombre, tipo, base64} -> guarda en Drive y devuelve la URL.
